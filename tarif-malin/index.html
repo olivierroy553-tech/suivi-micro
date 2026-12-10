@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a2540">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tarif Malin">
+<title>Tarif Malin</title>
+<meta name="claude:search" content="Calculateur gratuit pour auto-entrepreneurs français : il donne le tarif horaire minimum à facturer pour gagner un revenu net choisi, ou ce qu'il reste vraiment d'un tarif donné après cotisations URSSAF et frais. Interface mobile bleu nuit avec un grand chiffre résultat, curseurs et deux onglets.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: complice, direct, rassurant — un conseil d'ami qui s'y connaît
+   IDEA: l'étiquette de prix qu'on colle sur son heure de travail
+   PICTURE: le grand tarif horaire en blanc sur bandeau bleu nuit, qui bouge avec les curseurs
+   COLOUR and TYPE: bleu nuit #0a2540, ciel #8fd3ff, rose #ff5c8a ; Hanken Grotesk
+   LAYOUT: une colonne mobile, résultat collant en haut, réglages en cartes dessous */
+:root{color-scheme:light dark;--deep:#0a2540;--sky:#8fd3ff;--pink:#ff5c8a;--ok:#1f9d6b;--warn:#e09b00;
+--bg:light-dark(#f4f7fb,#06182b);--card:light-dark(#ffffff,#0f2f4f);--ink:light-dark(#0a2540,#eef5ff);--mute:light-dark(#5b6b7f,#9fb3c8);--line:light-dark(#e3e9f1,#1d3f62)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px calc(28px + env(safe-area-inset-bottom))}
+.card{background:var(--card);border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 1px 2px rgba(10,37,64,.06),0 6px 18px rgba(10,37,64,.05)}
+h2{font-size:19px;margin:0 0 6px;font-weight:700}
+.mute{color:var(--mute);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:var(--deep);color:#fff;padding:calc(16px + env(safe-area-inset-top)) 20px 22px;border-radius:0 0 28px 28px;position:sticky;top:0;z-index:4}
+.hero .in{max-width:528px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;margin-bottom:12px}
+.brand i{width:30px;height:30px;border-radius:9px;background:var(--pink);display:grid;place-items:center;font-style:normal;font-size:14px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:rgba(255,255,255,.1);border-radius:12px;padding:4px;gap:4px;margin-bottom:14px}
+.tabs button{border:0;background:none;color:#cfe3f5;border-radius:9px;min-height:42px;font-weight:600;font-size:15px;cursor:pointer}
+.tabs button.on{background:#fff;color:var(--deep)}
+.lab{color:var(--sky);font-weight:600;font-size:15px}
+.big{font-size:clamp(46px,15vw,64px);font-weight:300;line-height:1.05;letter-spacing:-.02em;white-space:nowrap}
+.big small{font-size:.42em;font-weight:400;opacity:.8}
+.sub{color:#cfe3f5;font-size:15px;margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chips span{background:rgba(255,255,255,.1);border-radius:99px;padding:6px 12px;font-size:14px;white-space:nowrap}
+</style>
+<header class="hero"><div class="in">
+ <div class="brand"><i>€</i>Tarif Malin</div>
+ <div class="tabs" role="tablist"><button id="tA" class="on" role="tab">Combien facturer ?</button><button id="tB" role="tab">Que me reste-t-il ?</button></div>
+ <div id="res"></div>
+</div></header>
+
+<style>
+.f{margin:18px 0 4px}
+.f .top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.f label{font-weight:600;font-size:15px}
+.f output{font-weight:700;font-size:18px;white-space:nowrap}
+input[type=range]{width:100%;height:44px;accent-color:var(--pink);margin:0}
+.sel{width:100%;min-height:50px;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);font-size:16px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.tog{border:1.5px solid var(--line);background:none;border-radius:12px;min-height:46px;font-size:15px;cursor:pointer}
+.tog.on{background:var(--deep);border-color:var(--deep);color:#fff}
+.tog:focus-visible,.sel:focus-visible,input:focus-visible,.cta:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.bars{margin-top:8px}
+.bar{display:flex;height:22px;border-radius:8px;overflow:hidden;margin:10px 0 8px}
+.bar i{display:block;height:100%}
+.leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px}
+.leg b{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0}
+.warn{border-left:4px solid var(--warn);background:rgba(224,155,0,.1);padding:10px 12px;border-radius:8px;font-size:14px;margin-top:12px}
+.cta{display:block;text-decoration:none;color:#fff;background:var(--deep);border-radius:18px;padding:18px;margin:14px 0}
+.cta b{display:block;font-size:18px}.cta span{color:#cfe3f5;font-size:15px}
+.cta em{display:inline-block;margin-top:10px;background:var(--pink);border-radius:99px;padding:8px 16px;font-style:normal;font-weight:700}
+</style>
+<main class="wrap">
+ <section class="card" id="cardA">
+  <h2>Votre objectif</h2>
+  <div class="f"><div class="top"><label for="net">Revenu net voulu par mois</label><output id="oNet"></output></div><input type="range" id="net" min="300" max="6000" step="50" value="1800"></div>
+  <div class="f"><div class="top"><label for="fr">Vos frais par mois</label><output id="oFr"></output></div><input type="range" id="fr" min="0" max="1500" step="10" value="150"><div class="mute">Essence, téléphone, produits, assurance, logiciel…</div></div>
+ </section>
+ <section class="card" id="cardB" hidden>
+  <h2>Votre tarif actuel</h2>
+  <div class="f"><div class="top"><label for="px">Tarif facturé par heure</label><output id="oPx"></output></div><input type="range" id="px" min="10" max="150" step="1" value="25"></div>
+  <div class="f"><div class="top"><label for="fr2">Vos frais par mois</label><output id="oFr2"></output></div><input type="range" id="fr2" min="0" max="1500" step="10" value="150"></div>
+ </section>
+ <section class="card">
+  <h2>Votre temps de travail</h2>
+  <div class="f"><div class="top"><label for="hw">Heures facturées par semaine</label><output id="oHw"></output></div><input type="range" id="hw" min="2" max="50" step="1" value="28"><div class="mute">Seulement les heures payées par vos clients, sans les trajets ni l'administratif.</div></div>
+  <div class="f"><div class="top"><label for="wk">Semaines travaillées par an</label><output id="oWk"></output></div><input type="range" id="wk" min="20" max="52" step="1" value="45"><div class="mute">45 semaines = environ 5 semaines de congés et quelques jours de creux.</div></div>
+ </section>
+ <section class="card">
+  <h2>Votre activité</h2>
+  <select class="sel" id="act" aria-label="Activité">
+   <option value="bicc">Services commerciaux (BIC) · ménage, nettoyage, services à la personne</option>
+   <option value="bica">Services artisanaux (BIC) · plombier, coiffeur, peintre</option>
+   <option value="bnc">Profession libérale (BNC) · consultant, graphiste, coach</option>
+   <option value="cipav">Libéral réglementé (CIPAV) · architecte, psychologue</option>
+   <option value="vente">Vente de marchandises</option>
+  </select>
+  <div class="f"><label>ACRE (aide à la création)</label></div>
+  <div class="row2" id="acre"><button class="tog on" data-v="0">Non</button><button class="tog" data-v="1">Oui</button></div>
+  <div class="row2" id="acreW" hidden><button class="tog on" data-w="a">Créée avant le 1/07/2026</button><button class="tog" data-w="b">Créée après</button></div>
+  <div class="f"><label>Versement libératoire de l'impôt</label></div>
+  <div class="row2" id="vl"><button class="tog on" data-v="0">Non</button><button class="tog" data-v="1">Oui</button></div>
+ </section>
+ <section class="card">
+  <h2>Où va chaque euro facturé</h2>
+  <div class="bars" id="bars"></div>
+  <div id="warn"></div>
+ </section>
+ <a class="cta" href="https://olivierroy.gumroad.com/l/tableur-micro-entreprise-2026">
+  <b>Et pour suivre vos paiements au quotidien ?</b>
+  <span>Suivi Micro-Entreprise note chaque paiement et vous dit combien mettre de côté pour l'URSSAF, avec vos déclarations prêtes et des alertes de seuils.</span><br>
+  <em>Découvrir l'appli · 9 €</em>
+ </a>
+ <p class="mute" style="text-align:center">Taux 2026 : vente 12,3 %, services BIC 21,2 %, libéral BNC 25,6 %, CIPAV 23,2 %, plus la formation professionnelle. Hors impôt sur le revenu (sauf versement libératoire). Estimation à titre indicatif, vérifiez sur urssaf.fr.</p>
+</main>
+
+<script>
+{
+const ACT={vente:{c:.123,vl:.01,cfp:.001,tva:85000,pl:203100},bicc:{c:.212,vl:.017,cfp:.001,tva:37500,pl:83600},bica:{c:.212,vl:.017,cfp:.003,tva:37500,pl:83600},bnc:{c:.256,vl:.022,cfp:.002,tva:37500,pl:83600},cipav:{c:.232,vl:.022,cfp:.002,tva:37500,pl:83600}};
+const $=s=>document.querySelector(s);
+const eur=(v,d=0)=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:d,minimumFractionDigits:d}).format(v);
+const KEY='tarif-malin-v1';
+let S={mode:'A',net:1800,fr:150,px:25,hw:28,wk:45,act:'bicc',acre:0,aw:'a',vl:0};
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+function rates(){const a=ACT[S.act]||ACT.bicc,f=S.acre?(S.aw==='a'?.5:.75):1;return{a,c:a.c*f,cfp:a.cfp,vl:S.vl?a.vl:0}}
+function calc(){
+ const r=rates(),t=r.c+r.cfp+r.vl,hours=S.hw*S.wk;
+ let ca,px;
+ if(S.mode==='A'){ca=(S.net+S.fr)*12/(1-t);px=ca/hours}else{px=S.px;ca=px*hours}
+ const urs=ca*t,frais=S.fr*12,net=ca-urs-frais;
+ return{r,t,px,ca,urs,frais,net,netH:hours?net/hours:0,day:px*7}
+}
+function render(){
+ const k=calc();
+ $('#oNet').textContent=eur(S.net);$('#oFr').textContent=eur(S.fr);$('#oFr2').textContent=eur(S.fr);$('#oPx').textContent=eur(S.px)+'/h';$('#oHw').textContent=S.hw+' h';$('#oWk').textContent=S.wk+' sem.';
+ if(S.mode==='A'){
+  $('#res').innerHTML=`<div class="lab">Votre tarif minimum</div><div class="big">${eur(Math.ceil(k.px*2)/2,k.px<100?2:0).replace(',00','')}<small> /h</small></div>
+  <div class="sub">pour gagner ${eur(S.net)} net par mois, cotisations et frais payés</div>
+  <div class="chips"><span>Journée de 7 h : ${eur(Math.ceil(k.day))}</span><span>À facturer : ${eur(k.ca/12)}/mois</span></div>`;
+ }else{
+  const keep=Math.max(0,k.netH);
+  $('#res').innerHTML=`<div class="lab">Sur ${eur(S.px)} facturés, il vous reste</div><div class="big">${eur(keep,2)}<small> /h</small></div>
+  <div class="sub">soit environ ${eur(Math.max(0,k.net/12))} net par mois</div>
+  <div class="chips"><span>URSSAF : ${eur(k.urs/12)}/mois</span><span>Frais : ${eur(S.fr)}/mois</span></div>`;
+ }
+ const tot=k.ca||1,pU=k.urs/tot*100,pF=Math.min(100-pU,k.frais/tot*100),pN=Math.max(0,100-pU-pF);
+ $('#bars').innerHTML=`<div class="bar"><i style="width:${pN}%;background:var(--ok)"></i><i style="width:${pU}%;background:var(--pink)"></i><i style="width:${pF}%;background:var(--warn)"></i></div>
+ <div class="leg"><span><b style="background:var(--ok)"></b>Pour vous : ${Math.round(pN)} %</span><span><b style="background:var(--pink)"></b>URSSAF : ${Math.round(pU)} %</span><span><b style="background:var(--warn)"></b>Frais : ${Math.round(pF)} %</span></div>
+ <p class="mute" style="margin:10px 0 0">Sur 100 € facturés, ${eur(k.t*100,2)} partent à l'URSSAF.</p>`;
+ let w='';
+ if(k.ca>=k.r.a.pl)w=`Avec ${eur(k.ca)} de chiffre d'affaires par an, vous dépassez le plafond de la micro-entreprise (${eur(k.r.a.pl)}).`;
+ else if(k.ca>=k.r.a.tva)w=`Avec ${eur(k.ca)} par an, vous dépassez le seuil de franchise de TVA (${eur(k.r.a.tva)}) : il faudra facturer la TVA, et donc revoir vos prix.`;
+ else if(k.ca>=.8*k.r.a.tva)w=`Attention : ${eur(k.ca)} par an, c'est plus de 80 % du seuil de franchise de TVA (${eur(k.r.a.tva)}).`;
+ if(S.mode==='B'&&k.net<0)w=`Avec ce tarif et ces heures, vos frais et cotisations dépassent ce que vous facturez.`;
+ $('#warn').innerHTML=w?`<div class="warn">${w}</div>`:'';
+ $('#tA').classList.toggle('on',S.mode==='A');$('#tB').classList.toggle('on',S.mode==='B');
+ $('#cardA').hidden=S.mode!=='A';$('#cardB').hidden=S.mode!=='B';
+ $('#act').value=S.act;$('#acreW').hidden=!S.acre;
+ document.querySelectorAll('#acre .tog').forEach(b=>b.classList.toggle('on',+b.dataset.v===S.acre));
+ document.querySelectorAll('#acreW .tog').forEach(b=>b.classList.toggle('on',b.dataset.w===S.aw));
+ document.querySelectorAll('#vl .tog').forEach(b=>b.classList.toggle('on',+b.dataset.v===S.vl));
+ save();
+}
+for(const id of ['net','px','hw','wk']){const el=$('#'+id);el.value=S[id];el.addEventListener('input',()=>{S[id]=+el.value;render()})}
+for(const id of ['fr','fr2']){const el=$('#'+id);el.value=S.fr;el.addEventListener('input',()=>{S.fr=+el.value;$('#fr').value=S.fr;$('#fr2').value=S.fr;render()})}
+$('#tA').onclick=()=>{S.mode='A';render()};$('#tB').onclick=()=>{S.mode='B';const k=calc();render()};
+$('#act').onchange=e=>{S.act=e.target.value;render()};
+$('#acre').onclick=e=>{const b=e.target.closest('[data-v]');if(b){S.acre=+b.dataset.v;render()}};
+$('#acreW').onclick=e=>{const b=e.target.closest('[data-w]');if(b){S.aw=b.dataset.w;render()}};
+$('#vl').onclick=e=>{const b=e.target.closest('[data-v]');if(b){S.vl=+b.dataset.v;render()}};
+render();
+try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.host))navigator.serviceWorker.register('sw.js')}catch(e){}
+}
+</script>
+</body>
+</html>
