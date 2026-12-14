@@ -161,6 +161,17 @@ const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
 let hideInst=false;try{hideInst=localStorage.getItem(KEY+'-inst')==='1'}catch(e){}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;if(S.set&&view==='home')render()});
 const instHow=()=>ios?`Sur iPhone : ouvrez cette page dans <b>Safari</b>, touchez le bouton <b>Partager</b> (carré avec une flèche), puis <b>« Sur l'écran d'accueil »</b>.`:`Sur Android : dans <b>Chrome</b>, touchez le menu <b>⋮</b> en haut à droite, puis <b>« Installer l'application »</b> ou <b>« Ajouter à l'écran d'accueil »</b>.`;
+const bkGet=k=>{try{return +localStorage.getItem(KEY+k)||0}catch(e){return 0}};
+const bkPut=(k,v)=>{try{localStorage.setItem(KEY+k,String(v))}catch(e){}};
+const bkDays=()=>{const l=bkGet('-bk');return l?Math.floor((Date.now()-l)/864e5):null};
+const bkLabel=()=>{const d=bkDays();return d===null?'jamais':d===0?"aujourd'hui":d===1?'hier':`il y a ${d} jours`};
+function bkCard(){if(!S.set||(S.pays.length+S.achats.length)===0)return '';const d=bkDays();if(d!==null&&d<30)return '';if(Date.now()-bkGet('-bklater')<7*864e5)return '';
+ return `<div class="card" style="border:2px solid var(--pink)"><h2>💾 Pensez à sauvegarder</h2><p class="mute" style="margin-top:0">Dernière sauvegarde : <b>${bkLabel()}</b>. Vos données sont uniquement sur ce téléphone : s'il est perdu ou changé, elles partent avec lui. Envoyez-vous une copie en un geste (e-mail, iCloud Drive, Google Drive…).</p><button class="btn" id="bshare">Sauvegarder maintenant</button><button class="btn alt" id="bklater" style="margin-top:8px">Plus tard</button></div>`}
+function doBackup(btn){const name='sauvegarde-suivi-micro-'+today()+'.json',json=JSON.stringify(S);
+ const ok=()=>{bkPut('-bk',Date.now());if(btn)btn.textContent='Sauvegarde faite ✓';toast('Sauvegarde faite ✓ Gardez bien ce fichier.');setTimeout(render,1200)};
+ let file=null;try{file=new File([json],name,{type:'application/json'})}catch(e){}
+ if(file&&navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:'Sauvegarde Suivi Micro-Entreprise',text:'Ma sauvegarde Suivi Micro-Entreprise du '+fd(today())+'. Pour la restaurer : Réglages > Sauvegarde > Restaurer depuis un fichier.'}).then(ok,e=>{if(e&&e.name==='AbortError')return;if(dl(name,json,'application/json'))ok()});return}
+ if(dl(name,json,'application/json'))ok();else if(btn)btn.textContent='Impossible ici : utilisez « Copier le texte » ci-dessous'}
 function dl(name,text,type){try{const u=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return true}catch(e){return false}}
 
 /* ---------- calculs ---------- */
@@ -204,7 +215,8 @@ function marge(y){if(!achOn())return '';const ac=achSum(achYear(year));
   <div class="mg tot"><span>Ce qu'il vous reste vraiment</span><b>${eur(y.ca-ac-y.tot)}</b></div>
   <div class="note">Les achats ne réduisent pas vos cotisations : en micro-entreprise, on déclare tout ce qu'on a encaissé, sans rien déduire.</div>
   <button class="btn alt" data-ach="1" style="margin-top:12px">+ Ajouter un achat</button></div>`}
-function home(){const list=ofYear(year),y=sums(list),st=status(y.ca,year),a=A();
+function home(){return bkCard()+home0()}
+function home0(){const list=ofYear(year),y=sums(list),st=status(y.ca,year),a=A();
  if(!list.length)return `<div class="card empty"><div class="ico">👋</div><h2>Ajoutez votre premier paiement</h2>
   <p class="mute">À chaque fois qu'un client vous paie, appuyez sur <b>+</b> et notez le montant. L'application calcule le reste toute seule.</p>
   <p>Pour <b>100 €</b> encaissés, mettez <b>${eur(100*(a.c+a.cfp+(S.set.vl?a.vl:0)),0)}</b> de côté.</p>
@@ -241,7 +253,7 @@ function decl(){const ps=periods(year),q=S.set.decl!=='mois';
 function setv(){const s=S.set,a=A();
  return `<div class="card"><h2>Votre activité</h2><p><b>${esc(a.n)}</b><br><span class="mute">Cotisations ${(a.c*100).toFixed(1).replace('.',',')} % · ACRE : ${s.acre?'oui':'non'} · Impôt libératoire : ${s.vl?'oui':'non'} · Déclaration ${s.decl==='mois'?'mensuelle':'trimestrielle'} · Registre des achats : ${achOn()?'oui':'non'}</span></p>
  <button class="btn alt" data-go="setup">Modifier mes réglages</button></div>
- <div class="card"><h2>Sauvegarde</h2><p class="mute">Vos données restent sur ce téléphone, rien n'est envoyé sur internet. Faites une sauvegarde de temps en temps, ou pour passer sur un autre appareil.</p>
+ <div class="card"><h2>Sauvegarde</h2><p class="mute">Vos données restent sur ce téléphone, rien n'est envoyé sur internet. Faites une sauvegarde de temps en temps, ou pour passer sur un autre appareil.</p><p style="margin-top:-4px">Dernière sauvegarde : <b>${bkLabel()}</b></p>
  <button class="btn alt" data-go="backup">Sauvegarder / restaurer / exporter</button></div>
  ${standalone()?'':`<div class="card"><h2>Installer l'appli</h2><p class="mute" style="margin-top:0">${instHow()}</p>${bip?'<button class="btn" id="inst">Installer</button>':''}</div>`}
  <div class="card"><h2>Bon à savoir</h2><p class="mute">• On déclare le chiffre d'affaires <b>encaissé</b> (date du paiement), pas facturé.<br>• Taux 2026 : vente 12,3 %, services BIC 21,2 %, libéral BNC 25,6 %, CIPAV 23,2 %.<br>• L'ACRE s'applique pendant environ 12 mois après la création : 50 % des cotisations pour une création avant le 1er juillet 2026, 75 % ensuite.<br>• Les seuils sont réduits au prorata la première année.<br>• Si vous vendez des marchandises, vous devez tenir un <b>registre des achats</b> en plus du livre des recettes. Vos achats ne se déduisent pas du chiffre d'affaires déclaré.<br>• Outil d'aide au suivi, à titre indicatif : il ne remplace ni votre déclaration ni un expert-comptable. Vérifiez sur urssaf.fr.</p></div>
@@ -295,7 +307,9 @@ function setupSheet(first){const s=S.set||{act:'bicc',acre:false,start:'',vl:fal
  ${!draft.acre?`<label class="f" for="ss2">Date de création <span class="mute">(pour les seuils de la 1re année)</span></label><input class="inp" id="ss2" type="date" value="${esc(draft.start)}">`:''}</details>
  <button class="btn" id="sok" style="margin-top:20px">${first?"C'est parti":'Enregistrer'}</button>${first?'':'<button class="btn alt" data-x style="margin-top:10px">Fermer</button>'}`)}
 function backupSheet(){openSheet(`<h3>Sauvegarde</h3>
- <button class="btn" id="bfile">Télécharger ma sauvegarde</button>
+ <p class="mute" style="margin-top:-6px">Dernière sauvegarde : <b>${bkLabel()}</b>. Envoyez-vous le fichier par e-mail ou rangez-le dans iCloud Drive / Google Drive : il vous permettra de tout récupérer sur un nouveau téléphone.</p>
+ <button class="btn" id="bshare">Envoyer ma sauvegarde (e-mail, Drive…)</button>
+ <button class="btn alt" id="bfile" style="margin-top:10px">Télécharger le fichier</button>
  <label class="btn alt" style="margin-top:10px" for="bin">Restaurer depuis un fichier</label><input type="file" id="bin" accept=".json,application/json" style="display:none">
  <button class="btn alt" id="bcsv" style="margin-top:10px">Exporter mes paiements (pour le comptable)</button>${achOn()?'<button class="btn alt" id="acsv" style="margin-top:10px">Exporter le registre des achats</button>':''}
  <p class="mute" style="margin-top:18px">Si le téléchargement ne marche pas : copiez ce texte et gardez-le (dans vos notes ou un e-mail à vous-même). Pour restaurer, collez-le en dessous puis appuyez sur Restaurer.</p>
@@ -349,11 +363,13 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-x]'
   if(draft.acre&&!draft.start){$('#tip').textContent="Indiquez la date de création pour appliquer l'ACRE.";return}
   const first=!S.set;S.set={...draft};save();closeSheet();render();if(first)toast('Tout est prêt ! Appuyez sur + pour ajouter un paiement.');return}
  if(t.id==='bcopy'){const ta=$('#bk');ta.select();(navigator.clipboard?navigator.clipboard.writeText(ta.value):Promise.reject()).then(()=>{t.textContent='Copié ✓'},()=>{try{document.execCommand('copy');t.textContent='Copié ✓'}catch(e){t.textContent='Sélectionnez le texte et copiez-le'}});return}
- if(t.id==='brest'){try{const o=JSON.parse($('#br').value);if(!o||!Array.isArray(o.pays))throw 0;S={set:o.set||null,pays:o.pays,paid:o.paid||{},achats:Array.isArray(o.achats)?o.achats:[]};save();closeSheet();render();toast('Sauvegarde restaurée')}catch(e){$('#berr').textContent="Ce texte n'est pas une sauvegarde valide."}return}
+ if(t.id==='brest'){try{const o=JSON.parse($('#br').value);if(!o||!Array.isArray(o.pays))throw 0;S={set:o.set||null,pays:o.pays,paid:o.paid||{},achats:Array.isArray(o.achats)?o.achats:[]};save();closeSheet();render();bkPut('-bk',Date.now());toast('Sauvegarde restaurée')}catch(e){$('#berr').textContent="Ce texte n'est pas une sauvegarde valide."}return}
  if(t.id==='rok'){S={set:null,pays:[],paid:{},achats:[]};save();closeSheet();view='home';render();return}
  if(t.id==='inst'&&bip){bip.prompt();bip.userChoice.finally(()=>{bip=null;render()});return}
  if(t.id==='instno'){hideInst=true;try{localStorage.setItem(KEY+'-inst','1')}catch(e){}render();return}
- if(t.id==='bfile'){const ok=dl('sauvegarde-micro-'+today()+'.json',JSON.stringify(S),'application/json');t.textContent=ok?'Sauvegarde téléchargée ✓':'Téléchargement impossible : copiez le texte ci-dessous';return}
+ if(t.id==='bshare'){doBackup(t);return}
+ if(t.id==='bklater'){bkPut('-bklater',Date.now());render();return}
+ if(t.id==='bfile'){const ok=dl('sauvegarde-suivi-micro-'+today()+'.json',JSON.stringify(S),'application/json');if(ok)bkPut('-bk',Date.now());t.textContent=ok?'Sauvegarde téléchargée ✓':'Téléchargement impossible : copiez le texte ci-dessous';return}
  if(t.id==='bcsv'){const rows=[['Date','Client','Moyen','Montant']].concat(S.pays.slice().sort((p,q)=>p.d.localeCompare(q.d)).map(p=>[p.d,p.c||'',p.m||'',String(p.a).replace('.',',')]));
   const ok=dl('paiements-'+year+'.csv','\ufeff'+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n'),'text/csv');t.textContent=ok?'Export téléchargé ✓':'Export impossible ici';return}
  if(t.id==='tundo'){undo&&undo();$('#toast').classList.remove('show');return}
