@@ -80,6 +80,13 @@ h2{font-size:20px;margin:0 0 10px;font-weight:700}
 .per .det{grid-column:1/-1;font-size:14px;color:var(--mute)}
 .paid{border:1.5px solid var(--line);background:none;border-radius:99px;padding:6px 12px;font-size:14px;font-weight:600;min-height:36px}
 .paid.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--line);border-radius:14px;padding:4px;margin:14px 0 4px}
+.seg button{border:0;background:none;border-radius:11px;min-height:44px;font-weight:600;font-size:15px;color:var(--mute)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(10,37,64,.12)}
+.mg{display:flex;justify-content:space-between;gap:10px;padding:7px 0;font-size:16px}
+.mg b{white-space:nowrap}
+.mg.tot{border-top:1.5px solid var(--line);margin-top:6px;padding-top:12px;font-size:18px}
+.note{background:rgba(143,211,255,.16);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:12px}
 </style>
 <main class="wrap" id="view"></main>
 
@@ -135,6 +142,7 @@ const ACT={
 };
 const MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MOYENS=['Virement','Carte','Espèces','Chèque','CESU','PayPal'];
+const MOYENS_A=['Carte','Virement','Prélèvement','Espèces','Chèque','PayPal'];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const eur=(v,d)=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:d??0,minimumFractionDigits:d??0}).format(v||0);
@@ -143,10 +151,11 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+
 const pd=s=>{const[a,b,c]=String(s).split('-').map(Number);return new Date(a,(b||1)-1,c||1)};
 const fd=s=>{const d=pd(s);return d.getDate()+' '+MOIS[d.getMonth()]+' '+d.getFullYear()};
 
-let S={set:null,pays:[],paid:{}};
+let S={set:null,pays:[],paid:{},achats:[]};
 try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+if(!Array.isArray(S.achats))S.achats=[];
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-let year=new Date().getFullYear(),view='home',undo=null,bip=null;
+let year=new Date().getFullYear(),view='home',undo=null,bip=null,tab='ventes';
 const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
 const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
 let hideInst=false;try{hideInst=localStorage.getItem(KEY+'-inst')==='1'}catch(e){}
@@ -160,6 +169,9 @@ function acreFactor(d){const s=S.set;if(!s?.acre||!s.start)return 1;const st=pd(
 function sums(list){const a=A();let ca=0,cot=0;for(const p of list){ca+=p.a;cot+=p.a*a.c*acreFactor(p.d)}
  const cfp=ca*a.cfp,vl=S.set?.vl?ca*a.vl:0;return{ca,cot:Math.round(cot),cfp:Math.round(cfp),vl:Math.round(vl),tot:Math.round(cot)+Math.round(cfp)+Math.round(vl)}}
 const ofYear=y=>S.pays.filter(p=>pd(p.d).getFullYear()===y);
+const achOn=()=>!!S.set&&(S.set.achats===true||(S.set.achats!==false&&S.set.act==='vente'));
+const achYear=y=>S.achats.filter(p=>pd(p.d).getFullYear()===y);
+const achSum=l=>Math.round(l.reduce((s,p)=>s+p.a,0)*100)/100;
 function periods(y){const list=ofYear(y),q=S.set?.decl!=='mois';const out=[];
  for(let i=0;i<(q?4:12);i++){const m0=q?i*3:i,m1=q?m0+3:m0+1;
   const ps=list.filter(p=>{const m=pd(p.d).getMonth();return m>=m0&&m<m1});
@@ -178,44 +190,61 @@ function hero(){const s=S.set,list=ofYear(year),y=sums(list),ps=periods(year),no
  const days=Math.ceil((cur.due-new Date(now.getFullYear(),now.getMonth(),now.getDate()))/864e5);
  $('#hero').innerHTML=`<div class="top"><span class="who">${esc(s.name||'Mon activité')}</span>
   <div class="yr"><button data-y="-1" aria-label="Année précédente">‹</button><b>${year}</b><button data-y="1" aria-label="Année suivante">›</button></div></div>
-  ${view!=='home'?`<div class="in"><div class="big" style="font-size:30px;font-weight:600">${{pays:'Mes paiements',decl:'Mes déclarations',set:'Réglages'}[view]}</div></div>`:`<div class="in"><div class="lab">À mettre de côté pour l'URSSAF ${cur.isNow?(S.set.decl==='mois'?'ce mois-ci':'ce trimestre'):'· '+esc(cur.lab.split(' · ')[0])}</div>
+  ${view!=='home'?`<div class="in"><div class="big" style="font-size:30px;font-weight:600">${{pays:achOn()?'Ventes et achats':'Mes paiements',decl:'Mes déclarations',set:'Réglages'}[view]}</div></div>`:`<div class="in"><div class="lab">À mettre de côté pour l'URSSAF ${cur.isNow?(S.set.decl==='mois'?'ce mois-ci':'ce trimestre'):'· '+esc(cur.lab.split(' · ')[0])}</div>
   <div class="big">${eur(cur.tot)}</div>
   <div class="sub">À déclarer et payer avant le ${cur.due.getDate()} ${MOIS[cur.due.getMonth()]}${days>=0&&days<=60?` · dans ${days} jour${days>1?'s':''}`:''}</div>
-  <div class="kpis"><div class="kpi"><span>Encaissé en ${year}</span><b>${eur(y.ca)}</b></div><div class="kpi"><span>Il vous reste</span><b>${eur(y.ca-y.tot)}</b></div></div></div>`}`}
+  <div class="kpis"><div class="kpi"><span>Encaissé en ${year}</span><b>${eur(y.ca)}</b></div><div class="kpi"><span>${achOn()?'Il vous reste après achats':'Il vous reste'}</span><b>${eur(y.ca-y.tot-(achOn()?achSum(achYear(year)):0))}</b></div></div></div>`}`}
 function instCard(){if(standalone()||hideInst)return '';return `<div class="card" style="border:2px solid var(--sky)"><h2>📲 Installez l'appli sur votre téléphone</h2><p class="mute" style="margin-top:0">Elle s'ouvrira d'un geste depuis votre écran d'accueil, comme une vraie appli, même sans connexion.</p>
  ${bip?'<button class="btn" id="inst">Installer</button>':`<p>${instHow()}</p>`}<button class="btn alt" id="instno" style="margin-top:8px">Plus tard</button></div>`}
+function marge(y){if(!achOn())return '';const ac=achSum(achYear(year));
+ return `<div class="card"><h2>Votre marge ${year}</h2>
+  <div class="mg"><span>Ventes encaissées</span><b>${eur(y.ca)}</b></div>
+  <div class="mg"><span>Achats de marchandises</span><b>− ${eur(ac)}</b></div>
+  <div class="mg"><span>URSSAF et autres</span><b>− ${eur(y.tot)}</b></div>
+  <div class="mg tot"><span>Ce qu'il vous reste vraiment</span><b>${eur(y.ca-ac-y.tot)}</b></div>
+  <div class="note">Les achats ne réduisent pas vos cotisations : en micro-entreprise, on déclare tout ce qu'on a encaissé, sans rien déduire.</div>
+  <button class="btn alt" data-ach="1" style="margin-top:12px">+ Ajouter un achat</button></div>`}
 function home(){const list=ofYear(year),y=sums(list),st=status(y.ca,year),a=A();
  if(!list.length)return `<div class="card empty"><div class="ico">👋</div><h2>Ajoutez votre premier paiement</h2>
   <p class="mute">À chaque fois qu'un client vous paie, appuyez sur <b>+</b> et notez le montant. L'application calcule le reste toute seule.</p>
   <p>Pour <b>100 €</b> encaissés, mettez <b>${eur(100*(a.c+a.cfp+(S.set.vl?a.vl:0)),0)}</b> de côté.</p>
-  <button class="btn" data-go="add">+ Ajouter un paiement</button></div>`+instCard();
+  <button class="btn" data-go="add">+ Ajouter un paiement</button></div>`+(achOn()&&achYear(year).length?marge(y):'')+instCard();
  const pm=Array.from({length:12},(_,m)=>list.filter(p=>pd(p.d).getMonth()===m).reduce((s,p)=>s+p.a,0)),mx=Math.max(...pm,1),nm=new Date().getMonth(),ny=new Date().getFullYear()===year;
  const goal=+S.set.goal||0;
  return `<div class="card"><h2>Vos seuils</h2>
   <div class="meter"><div class="row"><span>Franchise de TVA</span><b>${eur(y.ca)} / ${eur(st.tva)}</b></div><div class="bar"><i style="width:${Math.min(100,y.ca/st.tva*100)}%;background:${st.t[0]==='t-ok'?'var(--ok)':st.t[0]==='t-warn'?'var(--warn)':'var(--pink)'}"></i></div><span class="tag ${st.t[0]}">${st.t[1]}</span></div>
   <div class="meter"><div class="row"><span>Plafond micro-entreprise</span><b>${Math.round(y.ca/st.pl*100)} %</b></div><div class="bar"><i style="width:${Math.min(100,y.ca/st.pl*100)}%;background:${st.p[0]==='t-ok'?'var(--ok)':st.p[0]==='t-warn'?'var(--warn)':'var(--pink)'}"></i></div><span class="tag ${st.p[0]}">${st.p[1]}</span></div>
-  ${goal?`<div class="meter"><div class="row"><span>Votre objectif</span><b>${Math.round(y.ca/goal*100)} % de ${eur(goal)}</b></div><div class="bar"><i style="width:${Math.min(100,y.ca/goal*100)}%;background:var(--sky)"></i></div></div>`:''}</div>
+  ${goal?`<div class="meter"><div class="row"><span>Votre objectif</span><b>${Math.round(y.ca/goal*100)} % de ${eur(goal)}</b></div><div class="bar"><i style="width:${Math.min(100,y.ca/goal*100)}%;background:var(--sky)"></i></div></div>`:''}</div>${marge(y)}
  <div class="card"><h2>Encaissé par mois</h2><div class="months">${pm.map((v,m)=>`<div><i class="${ny&&m===nm?'now':''}" style="height:${v/mx*82}%" title="${eur(v)}"></i><small>${MOIS[m][0].toUpperCase()}</small></div>`).join('')}</div></div>
  <div class="card"><h2>Derniers paiements</h2><div class="list">${list.slice().sort((p,q)=>q.d.localeCompare(p.d)).slice(0,4).map(item).join('')}</div>
   <button class="btn alt" data-go="pays" style="margin-top:8px">Voir tous les paiements</button></div>`+instCard()}
 const item=p=>`<button class="it" data-edit="${esc(p.id)}"><span><b>${esc(p.c||'Paiement')}</b><br><span class="mute">${fd(p.d)}${p.m?' · '+esc(p.m):''}</span></span><span class="amt">${eur(p.a,2)}</span></button>`;
-function pays(){const list=ofYear(year).sort((p,q)=>q.d.localeCompare(p.d));
+const aitem=p=>`<button class="it" data-edita="${esc(p.id)}"><span><b>${esc(p.o||'Achat')}</b><br><span class="mute">${fd(p.d)}${p.f?' · '+esc(p.f):''}${p.r?' · n° '+esc(p.r):''}</span></span><span class="amt">${eur(p.a,2)}</span></button>`;
+function achats(){const list=achYear(year).sort((p,q)=>q.d.localeCompare(p.d));
+ if(!list.length)return `<div class="card empty"><div class="ico">📦</div><h2>Aucun achat en ${year}</h2><p class="mute">Notez ici chaque facture d'achat de marchandises que vous revendez. C'est votre <b>registre des achats</b>, obligatoire pour les activités de vente.</p><button class="btn" data-ach="1">+ Ajouter un achat</button></div>`;
+ let h=`<div class="card" style="padding:14px 18px"><div class="mg" style="padding:0"><span>Total des achats ${year}</span><b>${eur(achSum(list),2)}</b></div></div>`,cm=-1;
+ for(const p of list){const m=pd(p.d).getMonth();if(m!==cm){if(cm>=0)h+='</div></div>';cm=m;const t=list.filter(x=>pd(x.d).getMonth()===m).reduce((s,x)=>s+x.a,0);h+=`<div class="mhead"><span>${MOIS[m].replace(/^./,c=>c.toUpperCase())}</span><span>${eur(t,2)}</span></div><div class="card" style="margin-top:6px;padding:4px 16px"><div class="list">`}h+=aitem(p)}
+ return h+`</div></div><button class="btn alt" id="acsv" style="margin-top:6px">Exporter le registre des achats ${year}</button><p class="mute" style="text-align:center">Touchez un achat pour le modifier. Gardez aussi vos factures d'achat : elles servent de justificatifs.</p>`}
+function pays(){const seg=achOn()?`<div class="seg"><button data-tab="ventes" class="${tab==='ventes'?'on':''}">Ventes encaissées</button><button data-tab="achats" class="${tab==='achats'?'on':''}">Achats</button></div>`:'';
+ if(achOn()&&tab==='achats')return seg+achats();
+ return seg+ventes()}
+function ventes(){const list=ofYear(year).sort((p,q)=>q.d.localeCompare(p.d));
  if(!list.length)return `<div class="card empty"><div class="ico">🧾</div><h2>Aucun paiement en ${year}</h2><p class="mute">Appuyez sur <b>+</b> en bas pour en ajouter un.</p></div>`;
  let h='',cm=-1;for(const p of list){const m=pd(p.d).getMonth();if(m!==cm){if(cm>=0)h+='</div></div>';cm=m;const t=list.filter(x=>pd(x.d).getMonth()===m).reduce((s,x)=>s+x.a,0);h+=`<div class="mhead"><span>${MOIS[m].replace(/^./,c=>c.toUpperCase())}</span><span>${eur(t,2)}</span></div><div class="card" style="margin-top:6px;padding:4px 16px"><div class="list">`}h+=item(p)}
  return h+'</div></div><p class="mute" style="text-align:center">Touchez un paiement pour le modifier ou le supprimer.</p>'}
 function decl(){const ps=periods(year),q=S.set.decl!=='mois';
- return `<div class="card"><h2>Vos déclarations ${year}</h2><p class="mute">Déclaration ${q?'trimestrielle':'mensuelle'} sur autoentrepreneur.urssaf.fr. Le montant à déclarer est votre chiffre d'affaires encaissé ; le montant à payer est calculé pour vous.</p>
+ return `<div class="card"><h2>Vos déclarations ${year}</h2><p class="mute">Déclaration ${q?'trimestrielle':'mensuelle'} sur autoentrepreneur.urssaf.fr. Le montant à déclarer est votre chiffre d'affaires encaissé ; le montant à payer est calculé pour vous.</p>${achOn()?'<div class="note" style="margin-top:0">Vos achats ne se déduisent pas : déclarez le total de vos ventes encaissées.</div>':''}
  ${ps.map(p=>`<div class="per"><div><b>${esc(p.lab)}</b><br><span class="mute">Avant le ${p.due.getDate()} ${MOIS[p.due.getMonth()]} ${p.due.getFullYear()}</span></div><div class="amt">${eur(p.tot)}</div>
   <div class="det">Chiffre d'affaires à déclarer : <b>${eur(p.ca)}</b> · cotisations ${eur(p.cot)} · formation ${eur(p.cfp)}${S.set.vl?' · impôt '+eur(p.vl):''}</div>
   <div class="det">${p.n?`<button class="paid ${S.paid[p.k]?'on':''}" data-paid="${p.k}">${S.paid[p.k]?'✓ Déclaré et payé':'Marquer comme payé'}</button>`:'Aucun paiement sur cette période'}</div></div>`).join('')}</div>
  <p class="mute" style="text-align:center">Montants arrondis à l'euro, comme sur la déclaration. Estimation à titre indicatif.</p>`}
 function setv(){const s=S.set,a=A();
- return `<div class="card"><h2>Votre activité</h2><p><b>${esc(a.n)}</b><br><span class="mute">Cotisations ${(a.c*100).toFixed(1).replace('.',',')} % · ACRE : ${s.acre?'oui':'non'} · Impôt libératoire : ${s.vl?'oui':'non'} · Déclaration ${s.decl==='mois'?'mensuelle':'trimestrielle'}</span></p>
+ return `<div class="card"><h2>Votre activité</h2><p><b>${esc(a.n)}</b><br><span class="mute">Cotisations ${(a.c*100).toFixed(1).replace('.',',')} % · ACRE : ${s.acre?'oui':'non'} · Impôt libératoire : ${s.vl?'oui':'non'} · Déclaration ${s.decl==='mois'?'mensuelle':'trimestrielle'} · Registre des achats : ${achOn()?'oui':'non'}</span></p>
  <button class="btn alt" data-go="setup">Modifier mes réglages</button></div>
  <div class="card"><h2>Sauvegarde</h2><p class="mute">Vos données restent sur ce téléphone, rien n'est envoyé sur internet. Faites une sauvegarde de temps en temps, ou pour passer sur un autre appareil.</p>
  <button class="btn alt" data-go="backup">Sauvegarder / restaurer / exporter</button></div>
  ${standalone()?'':`<div class="card"><h2>Installer l'appli</h2><p class="mute" style="margin-top:0">${instHow()}</p>${bip?'<button class="btn" id="inst">Installer</button>':''}</div>`}
- <div class="card"><h2>Bon à savoir</h2><p class="mute">• On déclare le chiffre d'affaires <b>encaissé</b> (date du paiement), pas facturé.<br>• Taux 2026 : vente 12,3 %, services BIC 21,2 %, libéral BNC 25,6 %, CIPAV 23,2 %.<br>• L'ACRE s'applique pendant environ 12 mois après la création : 50 % des cotisations pour une création avant le 1er juillet 2026, 75 % ensuite.<br>• Les seuils sont réduits au prorata la première année.<br>• Outil d'aide au suivi, à titre indicatif : il ne remplace ni votre déclaration ni un expert-comptable. Vérifiez sur urssaf.fr.</p></div>
+ <div class="card"><h2>Bon à savoir</h2><p class="mute">• On déclare le chiffre d'affaires <b>encaissé</b> (date du paiement), pas facturé.<br>• Taux 2026 : vente 12,3 %, services BIC 21,2 %, libéral BNC 25,6 %, CIPAV 23,2 %.<br>• L'ACRE s'applique pendant environ 12 mois après la création : 50 % des cotisations pour une création avant le 1er juillet 2026, 75 % ensuite.<br>• Les seuils sont réduits au prorata la première année.<br>• Si vous vendez des marchandises, vous devez tenir un <b>registre des achats</b> en plus du livre des recettes. Vos achats ne se déduisent pas du chiffre d'affaires déclaré.<br>• Outil d'aide au suivi, à titre indicatif : il ne remplace ni votre déclaration ni un expert-comptable. Vérifiez sur urssaf.fr.</p></div>
  <button class="btn alt" data-go="reset" style="color:#d6245a">Tout effacer</button>`}
 
 /* ---------- feuilles ---------- */
@@ -232,7 +261,25 @@ function addSheet(p){draft=p?{...p}:{id:'p'+Date.now(),d:today(),a:'',c:'',m:''}
  <button class="btn" id="ok">${p?'Enregistrer':'Ajouter le paiement'}</button>
  <div class="two"><button class="btn alt" data-x>Fermer</button>${p?'<button class="btn alt" id="del" style="color:#d6245a">Supprimer</button>':'<span></span>'}</div>`);
  if(!p)setTimeout(()=>$('#fa').focus(),250)}
-function setupSheet(first){const s=S.set||{act:'bicc',acre:false,start:'',vl:false,decl:'trim',name:'',goal:''};draft={...s};
+let adraft={};
+function achSheet(p){adraft=p?{...p}:{id:'a'+Date.now(),d:today(),a:'',f:'',o:'',r:'',m:''};
+ openSheet(`<h3>${p?"Modifier l'achat":'Nouvel achat'}</h3>
+ <p class="mute" style="margin-top:-6px">Une facture d'achat de marchandises que vous revendez.</p>
+ <label class="f" for="aa">Montant payé (TTC)</label><input class="inp money" id="aa" inputmode="decimal" placeholder="0 €" value="${p?String(p.a).replace('.',','):''}">
+ <label class="f" for="ad">Date de l'achat</label><input class="inp" id="ad" type="date" value="${esc(adraft.d)}">
+ <label class="f" for="af">Fournisseur</label><input class="inp" id="af" placeholder="Ex. Grossiste Dupont" value="${esc(adraft.f)}">
+ <label class="f" for="ao">Ce que vous avez acheté <span class="mute">(facultatif)</span></label><input class="inp" id="ao" placeholder="Ex. 20 bougies parfumées" value="${esc(adraft.o)}">
+ <label class="f" for="ar">N° de facture <span class="mute">(facultatif)</span></label><input class="inp" id="ar" placeholder="Ex. F-2026-118" value="${esc(adraft.r)}">
+ <label class="f">Moyen de paiement <span class="mute">(facultatif)</span></label><div class="chips">${MOYENS_A.map(m=>`<button class="chip ${adraft.m===m?'on':''}" data-am="${m}">${m}</button>`).join('')}</div>
+ <p id="aerr" style="color:#d6245a;font-weight:600;min-height:1.5em"></p>
+ <button class="btn" id="aok">${p?'Enregistrer':"Ajouter l'achat"}</button>
+ <div class="two"><button class="btn alt" data-x>Fermer</button>${p?'<button class="btn alt" id="adel" style="color:#d6245a">Supprimer</button>':'<span></span>'}</div>`);
+ if(!p)setTimeout(()=>$('#aa').focus(),250)}
+function chooseSheet(){openSheet(`<h3>Ajouter</h3>
+ <button class="opt" data-go="add1"><b>💶 Un paiement reçu</b><span>Un client vous a payé</span></button>
+ <button class="opt" data-ach="1"><b>📦 Un achat de marchandises</b><span>Une facture de fournisseur, pour votre registre des achats</span></button>
+ <button class="btn alt" data-x style="margin-top:10px">Fermer</button>`)}
+function setupSheet(first){const s=S.set||{act:'bicc',acre:false,start:'',vl:false,decl:'trim',name:'',goal:''};draft={...s};if(draft.achats===undefined)draft.achats=draft.act==='vente';
  const opts=Object.entries(ACT).map(([k,a])=>`<button class="opt ${draft.act===k?'on':''}" data-act="${k}"><b>${a.n}</b><span>${a.ex}</span></button>`).join('');
  openSheet(`<h3>${first?'Bienvenue 👋':'Mes réglages'}</h3>${first?'<p class="mute">Trois questions et c\'est prêt. Vous pourrez tout changer plus tard.</p>':''}
  <label class="f" for="sn">Votre nom ou celui de votre activité</label><input class="inp" id="sn" value="${esc(draft.name)}" placeholder="Ex. Nettoyage Martin">
@@ -243,25 +290,26 @@ function setupSheet(first){const s=S.set||{act:'bicc',acre:false,start:'',vl:fal
  <label class="f">3. Vous déclarez…</label><div class="chips"><button class="chip ${draft.decl!=='mois'?'on':''}" data-decl="trim">Tous les trimestres</button><button class="chip ${draft.decl==='mois'?'on':''}" data-decl="mois">Tous les mois</button></div>
  <details style="margin-top:16px"><summary style="font-weight:600;min-height:40px">Options avancées</summary>
  <label class="f">Versement libératoire de l'impôt</label><div class="chips"><button class="chip ${!draft.vl?'on':''}" data-vl="0">Non</button><button class="chip ${draft.vl?'on':''}" data-vl="1">Oui</button></div>
+ <label class="f">Registre des achats <span class="mute">(si vous revendez des marchandises)</span></label><div class="chips"><button class="chip ${!draft.achats?'on':''}" data-achs="0">Non</button><button class="chip ${draft.achats?'on':''}" data-achs="1">Oui</button></div>
  <label class="f" for="sg">Objectif de chiffre d'affaires annuel <span class="mute">(facultatif)</span></label><input class="inp" id="sg" inputmode="numeric" value="${esc(draft.goal)}" placeholder="Ex. 20000">
  ${!draft.acre?`<label class="f" for="ss2">Date de création <span class="mute">(pour les seuils de la 1re année)</span></label><input class="inp" id="ss2" type="date" value="${esc(draft.start)}">`:''}</details>
  <button class="btn" id="sok" style="margin-top:20px">${first?"C'est parti":'Enregistrer'}</button>${first?'':'<button class="btn alt" data-x style="margin-top:10px">Fermer</button>'}`)}
 function backupSheet(){openSheet(`<h3>Sauvegarde</h3>
  <button class="btn" id="bfile">Télécharger ma sauvegarde</button>
  <label class="btn alt" style="margin-top:10px" for="bin">Restaurer depuis un fichier</label><input type="file" id="bin" accept=".json,application/json" style="display:none">
- <button class="btn alt" id="bcsv" style="margin-top:10px">Exporter mes paiements (pour le comptable)</button>
+ <button class="btn alt" id="bcsv" style="margin-top:10px">Exporter mes paiements (pour le comptable)</button>${achOn()?'<button class="btn alt" id="acsv" style="margin-top:10px">Exporter le registre des achats</button>':''}
  <p class="mute" style="margin-top:18px">Si le téléchargement ne marche pas : copiez ce texte et gardez-le (dans vos notes ou un e-mail à vous-même). Pour restaurer, collez-le en dessous puis appuyez sur Restaurer.</p>
  <textarea class="inp" id="bk" readonly>${esc(JSON.stringify(S))}</textarea><button class="btn" id="bcopy" style="margin-top:10px">Copier la sauvegarde</button>
  <label class="f" for="br">Restaurer une sauvegarde</label><textarea class="inp" id="br" placeholder="Collez votre sauvegarde ici"></textarea>
  <p id="berr" class="mute"></p><div class="two"><button class="btn alt" data-x>Fermer</button><button class="btn" id="brest">Restaurer</button></div>`)}
-function resetSheet(){openSheet(`<h3>Tout effacer ?</h3><p>Tous vos paiements et réglages seront supprimés de ce téléphone. Pensez à faire une sauvegarde avant.</p>
+function resetSheet(){openSheet(`<h3>Tout effacer ?</h3><p>Tous vos paiements, achats et réglages seront supprimés de ce téléphone. Pensez à faire une sauvegarde avant.</p>
  <div class="two"><button class="btn alt" data-x>Annuler</button><button class="btn" id="rok" style="background:#d6245a">Tout effacer</button></div>`)}
 
 function toast(msg,fn){$('#tmsg').textContent=msg;undo=fn;$('#tundo').style.display=fn?'':'none';$('#toast').classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>$('#toast').classList.remove('show'),5000)}
 function render(){if(!S.set){$('#hero').innerHTML=`<div class="in" style="padding-top:20px"><div class="lab">Suivi Micro-Entreprise</div><div class="big" style="white-space:normal;font-size:34px">Vos cotisations URSSAF, sans prise de tête</div></div>`;$('#view').innerHTML='';setupSheet(true);return}
  hero();$('#view').innerHTML=view==='pays'?pays():view==='decl'?decl():view==='set'?setv():home();
  document.querySelectorAll('nav [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===view))}
-function go(v){if(v==='add')return addSheet();if(v==='setup')return setupSheet(false);if(v==='backup')return backupSheet();if(v==='reset')return resetSheet();view=v;$('#toast').classList.remove('show');render();scrollTo(0,0)}
+function go(v){if(v==='add')return achOn()?chooseSheet():addSheet();if(v==='add1')return addSheet();if(v==='setup')return setupSheet(false);if(v==='backup')return backupSheet();if(v==='reset')return resetSheet();view=v;$('#toast').classList.remove('show');render();scrollTo(0,0)}
 
 document.addEventListener('click',e=>{const t=e.target.closest('button,[data-x]');if(!t)return;const d=t.dataset;
  if(t.closest('nav')&&d.v){go(d.v);return}
@@ -269,9 +317,15 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-x]'
  if(d.y){year+=+d.y;render();return}
  if('x' in d){closeSheet();if(!S.set)render();return}
  if(d.edit){const p=S.pays.find(x=>x.id===d.edit);if(p)addSheet(p);return}
+ if(d.edita){const p=S.achats.find(x=>x.id===d.edita);if(p)achSheet(p);return}
+ if(d.ach){achSheet();return}
+ if(d.tab){tab=d.tab;render();return}
+ if(d.am){adraft.m=adraft.m===d.am?'':d.am;document.querySelectorAll('[data-am]').forEach(b=>b.classList.toggle('on',b.dataset.am===adraft.m));return}
+ if(d.achs){draft.achats=d.achs==='1';document.querySelectorAll('[data-achs]').forEach(b=>b.classList.toggle('on',b===t));return}
  if(d.paid){S.paid[d.paid]=!S.paid[d.paid];save();render();return}
  if(d.m){draft.m=draft.m===d.m?'':d.m;document.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===draft.m));return}
- if(d.act){draft.act=d.act;document.querySelectorAll('[data-act]').forEach(b=>b.classList.toggle('on',b===t));return}
+ if(d.act){const was=draft.act;draft.act=d.act;document.querySelectorAll('[data-act]').forEach(b=>b.classList.toggle('on',b===t));
+  if((was==='vente')!==(d.act==='vente')&&!S.achats.length){draft.achats=d.act==='vente';document.querySelectorAll('[data-achs]').forEach(b=>b.classList.toggle('on',(b.dataset.achs==='1')===draft.achats))}return}
  if(d.acre){draft.acre=d.acre==='1';document.querySelectorAll('[data-acre]').forEach(b=>b.classList.toggle('on',b===t));$('#acrebox').style.display=draft.acre?'block':'none';return}
  if(d.tip){$('#tip').textContent="L'ACRE est une aide à la création : elle réduit vos cotisations pendant environ un an. Si vous ne savez pas, choisissez Non (le calcul sera plus prudent).";return}
  if(d.decl){draft.decl=d.decl;document.querySelectorAll('[data-decl]').forEach(b=>b.classList.toggle('on',b===t));return}
@@ -281,13 +335,22 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-x]'
   const p={id:draft.id,a:Math.round(a*100)/100,d:dv,c:$('#fc').value.trim(),m:draft.m};const i=S.pays.findIndex(x=>x.id===p.id);
   if(i>=0)S.pays[i]=p;else S.pays.push(p);save();closeSheet();year=pd(dv).getFullYear();render();
   toast(i>=0?'Paiement modifié':`${eur(p.a,2)} ajouté · ${eur(sums([p]).tot)} à mettre de côté`,i>=0?null:()=>{S.pays=S.pays.filter(x=>x.id!==p.id);save();render()});return}
+ if(t.id==='aok'){const a=parseFloat(String($('#aa').value).replace(/\s/g,'').replace(',','.'));const dv=$('#ad').value,f=$('#af').value.trim();
+  if(!(a>0)){$('#aerr').textContent="Indiquez le montant de l'achat.";return}if(!dv){$('#aerr').textContent="Indiquez la date de l'achat.";return}if(!f){$('#aerr').textContent='Indiquez le fournisseur.';return}
+  const p={id:adraft.id,a:Math.round(a*100)/100,d:dv,f,o:$('#ao').value.trim(),r:$('#ar').value.trim(),m:adraft.m};const i=S.achats.findIndex(x=>x.id===p.id);
+  if(i>=0)S.achats[i]=p;else S.achats.push(p);save();closeSheet();year=pd(dv).getFullYear();if(view==='pays')tab='achats';render();
+  toast(i>=0?'Achat modifié':`Achat de ${eur(p.a,2)} ajouté au registre`,i>=0?null:()=>{S.achats=S.achats.filter(x=>x.id!==p.id);save();render()});return}
+ if(t.id==='adel'){const p=S.achats.find(x=>x.id===adraft.id);S.achats=S.achats.filter(x=>x.id!==adraft.id);save();closeSheet();render();toast('Achat supprimé',()=>{S.achats.push(p);save();render()});return}
+ if(t.id==='acsv'){const rows=[['Date','Fournisseur','Désignation','N° de facture','Moyen de paiement','Montant TTC']].concat(achYear(year).sort((p,q)=>p.d.localeCompare(q.d)).map(p=>[p.d,p.f||'',p.o||'',p.r||'',p.m||'',p.a.toFixed(2).replace('.',',')]));
+  rows.push(['','','','','Total '+year,achSum(achYear(year)).toFixed(2).replace('.',',')]);
+  const ok=dl('registre-achats-'+year+'.csv','\ufeff'+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n'),'text/csv');t.textContent=ok?'Registre téléchargé ✓':'Export impossible ici';return}
  if(t.id==='del'){const p=S.pays.find(x=>x.id===draft.id);S.pays=S.pays.filter(x=>x.id!==draft.id);save();closeSheet();render();toast('Paiement supprimé',()=>{S.pays.push(p);save();render()});return}
  if(t.id==='sok'){draft.name=$('#sn').value.trim();draft.goal=$('#sg').value.replace(/\D/g,'');const s1=$('#ss')?.value||'',s2=$('#ss2')?.value||'';draft.start=draft.acre?s1:(s2||draft.start||'');
   if(draft.acre&&!draft.start){$('#tip').textContent="Indiquez la date de création pour appliquer l'ACRE.";return}
   const first=!S.set;S.set={...draft};save();closeSheet();render();if(first)toast('Tout est prêt ! Appuyez sur + pour ajouter un paiement.');return}
  if(t.id==='bcopy'){const ta=$('#bk');ta.select();(navigator.clipboard?navigator.clipboard.writeText(ta.value):Promise.reject()).then(()=>{t.textContent='Copié ✓'},()=>{try{document.execCommand('copy');t.textContent='Copié ✓'}catch(e){t.textContent='Sélectionnez le texte et copiez-le'}});return}
- if(t.id==='brest'){try{const o=JSON.parse($('#br').value);if(!o||!Array.isArray(o.pays))throw 0;S={set:o.set||null,pays:o.pays,paid:o.paid||{}};save();closeSheet();render();toast('Sauvegarde restaurée')}catch(e){$('#berr').textContent="Ce texte n'est pas une sauvegarde valide."}return}
- if(t.id==='rok'){S={set:null,pays:[],paid:{}};save();closeSheet();view='home';render();return}
+ if(t.id==='brest'){try{const o=JSON.parse($('#br').value);if(!o||!Array.isArray(o.pays))throw 0;S={set:o.set||null,pays:o.pays,paid:o.paid||{},achats:Array.isArray(o.achats)?o.achats:[]};save();closeSheet();render();toast('Sauvegarde restaurée')}catch(e){$('#berr').textContent="Ce texte n'est pas une sauvegarde valide."}return}
+ if(t.id==='rok'){S={set:null,pays:[],paid:{},achats:[]};save();closeSheet();view='home';render();return}
  if(t.id==='inst'&&bip){bip.prompt();bip.userChoice.finally(()=>{bip=null;render()});return}
  if(t.id==='instno'){hideInst=true;try{localStorage.setItem(KEY+'-inst','1')}catch(e){}render();return}
  if(t.id==='bfile'){const ok=dl('sauvegarde-micro-'+today()+'.json',JSON.stringify(S),'application/json');t.textContent=ok?'Sauvegarde téléchargée ✓':'Téléchargement impossible : copiez le texte ci-dessous';return}
@@ -297,7 +360,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-x]'
 });
 document.addEventListener('change',e=>{if(e.target.id!=='bin')return;const f=e.target.files[0];if(!f)return;f.text().then(x=>{$('#br').value=x;$('#brest').click()})});
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'&&S.set)closeSheet()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.set)closeSheet();if(e.key==='Enter'&&e.target.id==='fa')$('#ok').click()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.set)closeSheet();if(e.key==='Enter'&&e.target.id==='fa')$('#ok').click();if(e.key==='Enter'&&e.target.id==='aa')$('#af').focus()});
 render();
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.host))navigator.serviceWorker.register('sw.js')}catch(e){}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
