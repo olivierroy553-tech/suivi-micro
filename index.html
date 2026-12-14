@@ -176,7 +176,7 @@ function dl(name,text,type){try{const u=URL.createObjectURL(new Blob([text],{typ
 
 /* ---------- calculs ---------- */
 const A=()=>ACT[S.set?.act]||ACT.bicc;
-function acreFactor(d){const s=S.set;if(!s?.acre||!s.start)return 1;const st=pd(s.start),end=new Date(st.getFullYear()+1,st.getMonth(),st.getDate());if(pd(d)<st||pd(d)>=end)return 1;return st<new Date(2026,6,1)?.5:.75}
+function acreFactor(d){const s=S.set;if(!s?.acre||!s.start)return 1;const st=pd(s.start),end=new Date(st.getFullYear(),(Math.floor(st.getMonth()/3)+4)*3,1);if(pd(d)<st||pd(d)>=end)return 1;return st<new Date(2026,6,1)?.5:.75}
 function sums(list){const a=A();let ca=0,cot=0;for(const p of list){ca+=p.a;cot+=p.a*a.c*acreFactor(p.d)}
  const cfp=ca*a.cfp,vl=S.set?.vl?ca*a.vl:0;return{ca,cot:Math.round(cot),cfp:Math.round(cfp),vl:Math.round(vl),tot:Math.round(cot)+Math.round(cfp)+Math.round(vl)}}
 const ofYear=y=>S.pays.filter(p=>pd(p.d).getFullYear()===y);
@@ -256,7 +256,7 @@ function setv(){const s=S.set,a=A();
  <div class="card"><h2>Sauvegarde</h2><p class="mute">Vos données restent sur ce téléphone, rien n'est envoyé sur internet. Faites une sauvegarde de temps en temps, ou pour passer sur un autre appareil.</p><p style="margin-top:-4px">Dernière sauvegarde : <b>${bkLabel()}</b></p>
  <button class="btn alt" data-go="backup">Sauvegarder / restaurer / exporter</button></div>
  ${standalone()?'':`<div class="card"><h2>Installer l'appli</h2><p class="mute" style="margin-top:0">${instHow()}</p>${bip?'<button class="btn" id="inst">Installer</button>':''}</div>`}
- <div class="card"><h2>Bon à savoir</h2><p class="mute">• On déclare le chiffre d'affaires <b>encaissé</b> (date du paiement), pas facturé.<br>• Taux 2026 : vente 12,3 %, services BIC 21,2 %, libéral BNC 25,6 %, CIPAV 23,2 %.<br>• L'ACRE s'applique pendant environ 12 mois après la création : 50 % des cotisations pour une création avant le 1er juillet 2026, 75 % ensuite.<br>• Les seuils sont réduits au prorata la première année.<br>• Si vous vendez des marchandises, vous devez tenir un <b>registre des achats</b> en plus du livre des recettes. Vos achats ne se déduisent pas du chiffre d'affaires déclaré.<br>• Outil d'aide au suivi, à titre indicatif : il ne remplace ni votre déclaration ni un expert-comptable. Vérifiez sur urssaf.fr.</p></div>
+ <div class="card"><h2>Bon à savoir</h2><p class="mute">• On déclare le chiffre d'affaires <b>encaissé</b> (date du paiement), pas facturé.<br>• Taux 2026 : vente 12,3 %, services BIC 21,2 %, libéral BNC 25,6 %, CIPAV 23,2 %.<br>• ACRE : vous payez 75 % des cotisations (réduction de 25 %) pour une activité démarrée depuis le 1er juillet 2026, 50 % avant. Elle s'applique jusqu'à la fin du 3e trimestre civil qui suit le début d'activité, et doit être demandée à l'URSSAF dans les 60 jours.<br>• Les seuils sont réduits au prorata la première année.<br>• Si vous vendez des marchandises, vous devez tenir un <b>registre des achats</b> en plus du livre des recettes. Vos achats ne se déduisent pas du chiffre d'affaires déclaré.<br>• Outil d'aide au suivi, à titre indicatif : il ne remplace ni votre déclaration ni un expert-comptable. Vérifiez sur urssaf.fr.</p></div>
  <button class="btn alt" data-go="reset" style="color:#d6245a">Tout effacer</button>`}
 
 /* ---------- feuilles ---------- */
@@ -341,7 +341,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-x]'
  if(d.act){const was=draft.act;draft.act=d.act;document.querySelectorAll('[data-act]').forEach(b=>b.classList.toggle('on',b===t));
   if((was==='vente')!==(d.act==='vente')&&!S.achats.length){draft.achats=d.act==='vente';document.querySelectorAll('[data-achs]').forEach(b=>b.classList.toggle('on',(b.dataset.achs==='1')===draft.achats))}return}
  if(d.acre){draft.acre=d.acre==='1';document.querySelectorAll('[data-acre]').forEach(b=>b.classList.toggle('on',b===t));$('#acrebox').style.display=draft.acre?'block':'none';return}
- if(d.tip){$('#tip').textContent="L'ACRE est une aide à la création : elle réduit vos cotisations pendant environ un an. Si vous ne savez pas, choisissez Non (le calcul sera plus prudent).";return}
+ if(d.tip){$('#tip').textContent="L'ACRE est une aide à la création : elle réduit vos cotisations de 25 % (depuis juillet 2026) jusqu'à la fin du 3e trimestre civil après le début d'activité. À demander à l'URSSAF dans les 60 jours. Si vous ne savez pas, choisissez Non (le calcul sera plus prudent).";return}
  if(d.decl){draft.decl=d.decl;document.querySelectorAll('[data-decl]').forEach(b=>b.classList.toggle('on',b===t));return}
  if(d.vl){draft.vl=d.vl==='1';document.querySelectorAll('[data-vl]').forEach(b=>b.classList.toggle('on',b===t));return}
  if(t.id==='ok'){const a=parseFloat(String($('#fa').value).replace(/\s/g,'').replace(',','.'));const dv=$('#fd').value;
